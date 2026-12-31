@@ -1,6 +1,6 @@
-# Proofline
+# Patchproof
 
-Proofline is an evidence-first verification layer for changes made by AI coding agents. The goal is to make a run inspectable: what task was checked, what code ran, which tests passed, and whether the result can be replayed.
+Patchproof is an evidence-first verification layer for changes made by AI coding agents. The goal is to make a run inspectable: what task was checked, what code ran, which tests passed, and whether the result can be replayed.
 
 > **Current status: interface prototype.** The page uses illustrative sample data. It does not run repository code, connect to GitHub, or verify real agent changes.
 
