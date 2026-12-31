@@ -1,0 +1,190 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/shhrey07/patchproof/schema/verification-report-0.1.schema.json",
+  "title": "Patchproof Verification Report",
+  "description": "Machine-readable record of a Patchproof verification run. Version 0.1 — draft, subject to change.",
+  "type": "object",
+  "required": ["schema_version", "run_id", "task", "snapshot", "environment", "checks", "summary"],
+  "additionalProperties": false,
+
+  "properties": {
+
+    "schema_version": {
+      "const": "0.1",
+      "description": "Version of this schema. Consumers must reject documents where this value is not supported."
+    },
+
+    "run_id": {
+      "type": "string",
+      "description": "Globally unique identifier for this run, assigned by the tool at start time.",
+      "examples": ["prf_8c2f19a3b4d5e6f7"]
+    },
+
+    "created_at": {
+      "type": "string",
+      "format": "date-time",
+      "description": "ISO 8601 timestamp at which the run was created."
+    },
+
+    "task": {
+      "type": "object",
+      "description": "The immutable task specification given to the agent before execution. Fixed before the run begins.",
+      "required": ["sha256"],
+      "additionalProperties": false,
+      "properties": {
+        "sha256": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$",
+          "description": "SHA-256 hex digest of the canonical task specification content."
+        },
+        "description": {
+          "type": "string",
+          "description": "Human-readable summary of what the agent was asked to do."
+        },
+        "source_uri": {
+          "type": "string",
+          "format": "uri",
+          "description": "Optional pointer to the original task specification (e.g. a GitHub issue URL)."
+        }
+      }
+    },
+
+    "snapshot": {
+      "type": "object",
+      "description": "Repository state before the agent's change was applied.",
+      "required": ["base_commit"],
+      "additionalProperties": false,
+      "properties": {
+        "base_commit": {
+          "type": "string",
+          "description": "Git commit SHA of the unmodified repository base.",
+          "examples": ["7d9a3fe1c2b4a5d6e8f9012345678901abcdef01"]
+        },
+        "patch_sha256": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$",
+          "description": "SHA-256 of the diff/patch proposed by the agent."
+        },
+        "repository_uri": {
+          "type": "string",
+          "format": "uri",
+          "description": "Optional URI of the repository that was checked."
+        }
+      }
+    },
+
+    "environment": {
+      "type": "object",
+      "description": "Execution environment in which checks ran. All inputs were fixed before execution.",
+      "required": ["container_image_digest"],
+      "additionalProperties": false,
+      "properties": {
+        "container_image_digest": {
+          "type": "string",
+          "description": "OCI image digest (sha256:…) of the container that ran the checks.",
+          "examples": ["sha256:a17d9f3e2c1b4a5d6e8f901234567890abcdef01234567890abcdef0123456789"]
+        },
+        "network_access": {
+          "type": "string",
+          "enum": ["disabled", "restricted", "unrestricted"],
+          "description": "Network posture of the execution environment.",
+          "default": "disabled"
+        },
+        "tool_versions": {
+          "type": "object",
+          "description": "Name-to-version map of tools used during checks.",
+          "additionalProperties": {"type": "string"},
+          "examples": [{"patchproof": "0.1.0", "pytest": "8.3.1"}]
+        }
+      }
+    },
+
+    "checks": {
+      "type": "array",
+      "description": "Ordered list of checks that ran during the verification.",
+      "items": {
+        "type": "object",
+        "required": ["id", "name", "status"],
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "Stable identifier for this check type.",
+            "examples": ["snapshot_sealed", "task_requirements", "test_suite", "test_integrity", "security_scan", "replay"]
+          },
+          "name": {
+            "type": "string",
+            "description": "Human-readable name."
+          },
+          "status": {
+            "type": "string",
+            "enum": ["passed", "failed", "skipped", "unavailable"],
+            "description": "Outcome of the check. 'skipped' means conditions were not met; 'unavailable' means the tool could not run."
+          },
+          "duration_ms": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "Wall-clock milliseconds the check took."
+          },
+          "detail": {
+            "type": "string",
+            "description": "Short human-readable note on the outcome."
+          },
+          "artifact_sha256": {
+            "type": "string",
+            "pattern": "^[a-f0-9]{64}$",
+            "description": "SHA-256 of the primary artifact produced by this check, if any."
+          }
+        }
+      }
+    },
+
+    "evidence": {
+      "type": "array",
+      "description": "Artifacts captured during the run. Each item is content-addressed.",
+      "items": {
+        "type": "object",
+        "required": ["filename", "sha256", "size_bytes"],
+        "additionalProperties": false,
+        "properties": {
+          "filename": {"type": "string"},
+          "sha256": {
+            "type": "string",
+            "pattern": "^[a-f0-9]{64}$"
+          },
+          "size_bytes": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "media_type": {
+            "type": "string",
+            "examples": ["application/json", "text/plain", "application/sarif+json"]
+          }
+        }
+      }
+    },
+
+    "summary": {
+      "type": "object",
+      "description": "Top-level outcome of the run.",
+      "required": ["verdict", "checks_total", "checks_passed"],
+      "additionalProperties": false,
+      "properties": {
+        "verdict": {
+          "type": "string",
+          "enum": ["verified", "failed", "inconclusive"],
+          "description": "'verified' means all required checks passed. 'inconclusive' means one or more checks were unavailable or skipped."
+        },
+        "checks_total": {"type": "integer", "minimum": 0},
+        "checks_passed": {"type": "integer", "minimum": 0},
+        "checks_failed": {"type": "integer", "minimum": 0},
+        "checks_skipped": {"type": "integer", "minimum": 0},
+        "manifest_sha256": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$",
+          "description": "SHA-256 of this report document (excluding this field), for independent verification."
+        }
+      }
+    }
+  }
+}
